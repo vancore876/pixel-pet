@@ -1070,32 +1070,22 @@
     $("inventory-status").textContent = "Loading parts…";
     try {
       const params = `query=${encodeURIComponent(query)}&limit=500&offset=0`;
-      const [stock, catalog] = await Promise.all([
-        request(`/api/inventory?${params}`), request(`/api/catalog?${params}`),
-      ]);
+      const catalog = await request(`/api/catalog?${params}`);
       if (sequence !== state.inventorySearchSequence) return;
-      if (!Array.isArray(stock.items) || !Array.isArray(catalog.items)) throw new Error("Cannot read the parts catalogue.");
-      const bySku = new Map(stock.items.map(item => [String(item.sku || "").toLocaleLowerCase(), item]));
-      const merged = [];
-      for (const part of catalog.items) {
-        const sku = String(part.part_number || "");
-        const current = bySku.get(sku.toLocaleLowerCase());
-        merged.push({...part, sku, quantity: current?.quantity ?? 0,
-          location: current?.location || part.store_location || part.warehouse_location || "",
-          supplier: current?.supplier || ""});
-        bySku.delete(sku.toLocaleLowerCase());
-      }
-      merged.push(...bySku.values());
-      state.inventory = merged;
-      const summary = stock.summary || {};
+      if (!Array.isArray(catalog.items)) throw new Error("Cannot read the parts catalogue.");
+      state.inventory = catalog.items.map(item => ({...item, sku: item.part_number || ""}));
       $("inventory-summary").replaceChildren();
-      const catalogCount = catalog.has_more ? `${catalog.items.length}+` : catalog.items.length.toLocaleString();
-      for (const [label, value] of [["Catalog parts", catalogCount], ["Stocked parts", (summary.item_count ?? stock.items.length).toLocaleString()], ["Low stock", (summary.low_stock_count ?? 0).toLocaleString()]]) {
+      const catalogCount = `${catalog.items.length.toLocaleString()}${catalog.has_more ? "+" : ""}`;
+      const storeQuantity = catalog.items.reduce((sum, item) => sum + (Number(item.store_quantity) || 0), 0);
+      const warehouseQuantity = catalog.items.reduce((sum, item) => sum + (Number(item.warehouse_quantity) || 0), 0);
+      for (const [label, value] of [["Parts shown", catalogCount], ["Store quantity shown", storeQuantity.toLocaleString()], ["Warehouse quantity shown", warehouseQuantity.toLocaleString()]]) {
         const card = document.createElement("div"); card.className = "summary-card";
         const number = document.createElement("strong"); number.textContent = String(value);
         const caption = document.createElement("span"); caption.textContent = label; card.append(number, caption); $("inventory-summary").append(card);
       }
-      renderInventory(); $("inventory-status").textContent = `${catalogCount} catalog matches · ${stock.has_more ? `${stock.items.length}+` : stock.items.length.toLocaleString()} stocked matches`;
+      renderInventory(); $("inventory-status").textContent = catalog.has_more
+        ? `Showing ${catalog.items.length.toLocaleString()} matching parts. Refine your search to narrow the results.`
+        : `Showing all ${catalog.items.length.toLocaleString()} matching parts.`;
     } catch (error) { if (sequence === state.inventorySearchSequence) $("inventory-status").textContent = error.message; }
   }
 
@@ -1104,12 +1094,13 @@
     const body = $("inventory-rows"); body.replaceChildren();
     for (const item of rows.slice(0, 1000)) {
       const tr = document.createElement("tr");
-      for (const value of [item.sku, item.description, item.quantity, item.location, item.supplier]) {
+      const storeLocation = [item.store_location, item.store_bin1, item.store_bin2, item.store_bin3].filter(Boolean).join(" · ");
+      const warehouseLocation = [item.warehouse_location, item.warehouse_bin1, item.warehouse_bin2, item.warehouse_bin3].filter(Boolean).join(" · ");
+      for (const value of [item.sku, item.description, item.store_quantity || "0", storeLocation, item.warehouse_quantity || "0", warehouseLocation]) {
         const td = document.createElement("td"); td.textContent = value ?? ""; tr.append(td);
       }
       body.append(tr);
     }
-    if (rows.length > 1000) $("inventory-status").textContent = `${rows.length.toLocaleString()} matches · showing first 1,000`;
   }
   $("refresh-inventory").addEventListener("click", loadInventory);
   $("inventory-search").addEventListener("input", () => {
