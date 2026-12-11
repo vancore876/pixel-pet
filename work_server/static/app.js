@@ -13,7 +13,7 @@
     drafts: new Map(), authEpoch: 0, conversationEpoch: 0, requests: new Set(),
     pollTimer: null, notificationTimer: null, notificationBusy: false, notificationCursor: null, notificationFailures: 0, messageFailures: 0, businessWriteBusy: false, announcedMessages: new Set(),
     usersTimer: null, dataTimer: null, pollBusy: null, sending: false, signingUp: false,
-    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], noteParts: null, inventorySearchSequence: 0, inventorySearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "",
+    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], inventorySearchSequence: 0, inventorySearchTimer: null, noteCatalogSearchSequence: 0, noteCatalogSearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "",
   };
   let messageAudio = null;
   const themeKey = "jeffery-theme";
@@ -676,7 +676,7 @@
         let partDetails = null;
         if ((entry.checklist || []).length) {
           partDetails = document.createElement("details"); partDetails.className = "order-part-details";
-          const summary = document.createElement("summary"); summary.textContent = "Show parts and who added them"; partDetails.append(summary);
+          const summary = document.createElement("summary"); summary.textContent = "Show each part number and who added it"; partDetails.append(summary);
           for (const row of entry.checklist) {
             const item = document.createElement("p"); item.className = "order-card-meta";
             item.textContent = `${[row.part_number, row.text].filter(Boolean).join(" · ") || "Part"} · Qty ${row.quantity || 1} · ${partCreatorLabel(row, record)}`;
@@ -847,8 +847,8 @@
     $("order-body").value = entry.body || "";
     state.draftLines = (entry.checklist || []).map(row => ({...row}));
     updateEntryFields();
+    resetNoteCatalogPicker();
     renderDraftLines();
-    if (kind === "note") void populateNotePartOptions();
     const editor = $("editor-dialog");
     if (!editor.open) editor.showModal();
     setTimeout(() => $("line-part").focus(), 0);
@@ -884,27 +884,73 @@
     updateDraftTotals();
   }
 
-  async function populateNotePartOptions() {
-    const select = $("note-part-select");
-    select.replaceChildren(new Option("Loading parts…", ""));
-    select.disabled = true;
-    try {
-      if (!state.noteParts) {
-        const catalog = await request("/api/catalog?limit=500&offset=0");
-        if (!Array.isArray(catalog.items)) throw new Error("Cannot read the parts catalogue.");
-        state.noteParts = catalog.items.map(item => ({...item, sku: item.part_number || item.sku || ""}));
+  function resetNoteCatalogPicker() {
+    clearTimeout(state.noteCatalogSearchTimer);
+    state.noteCatalogSearchSequence++;
+    $("note-catalog-search").value = "";
+    $("note-catalog-options").replaceChildren();
+    $("note-catalog-status").textContent = "Type at least 3 characters to search.";
+    $("note-catalog-menu").hidden = true;
+    $("note-catalog-trigger").setAttribute("aria-expanded", "false");
+    $("note-catalog-trigger").textContent = "Search parts catalog";
+  }
+
+  function showNoteCatalogPicker(open) {
+    const menu = $("note-catalog-menu");
+    menu.hidden = !open;
+    $("note-catalog-trigger").setAttribute("aria-expanded", String(open));
+    if (!open) {
+      clearTimeout(state.noteCatalogSearchTimer);
+      state.noteCatalogSearchSequence++;
+      return;
+    }
+    const query = $("note-catalog-search").value.trim();
+    if (query.length >= 3) searchNoteCatalog(query);
+    else { $("note-catalog-status").textContent = "Type at least 3 characters to search."; setTimeout(() => $("note-catalog-search").focus(), 0); }
+  }
+
+  function searchNoteCatalog(value) {
+    clearTimeout(state.noteCatalogSearchTimer);
+    const query = value.trim();
+    const host = $("note-catalog-options");
+    const sequence = ++state.noteCatalogSearchSequence;
+    if (query.length < 3) {
+      host.replaceChildren();
+      $("note-catalog-status").textContent = "Type at least 3 characters to search.";
+      return;
+    }
+    $("note-catalog-status").textContent = "Searching the full parts catalog…";
+    state.noteCatalogSearchTimer = setTimeout(async () => {
+      try {
+        const result = await request(`/api/catalog?query=${encodeURIComponent(query)}&limit=50&offset=0`);
+        if (sequence !== state.noteCatalogSearchSequence || $("note-catalog-menu").hidden) return;
+        if (!Array.isArray(result.items)) throw new Error("Cannot read the parts catalog.");
+        host.replaceChildren();
+        for (const item of result.items) {
+          const partNumber = String(item.part_number || item.sku || "").trim();
+          if (!partNumber) continue;
+          const option = document.createElement("button"); option.type = "button"; option.className = "note-catalog-option";
+          option.setAttribute("role", "option");
+          const number = document.createElement("strong"); number.textContent = partNumber;
+          const description = document.createElement("span"); description.textContent = item.description || "No description";
+          option.append(number, description);
+          option.addEventListener("click", () => {
+            $("line-part").value = partNumber;
+            $("line-description").value = item.description || "";
+            $("note-catalog-trigger").textContent = `${partNumber} selected`;
+            showNoteCatalogPicker(false);
+            $("line-part").focus();
+          });
+          host.append(option);
+        }
+        const count = result.items.length;
+        $("note-catalog-status").textContent = count
+          ? `${count}${result.has_more ? "+" : ""} matching parts${result.has_more ? " — refine your search for more" : ""}.`
+          : "No matching parts found.";
+      } catch (error) {
+        if (sequence === state.noteCatalogSearchSequence) $("note-catalog-status").textContent = error.message || "Could not search the parts catalog.";
       }
-      select.replaceChildren(new Option("Select a catalog part…", ""));
-      for (const item of state.noteParts) {
-        const partNumber = String(item.sku || item.part_number || "").trim();
-        if (!partNumber) continue;
-        select.add(new Option([partNumber, item.description].filter(Boolean).join(" — "), partNumber));
-      }
-      if (!select.options.length || select.options.length === 1) select.add(new Option("No catalog parts found", ""));
-    } catch (error) {
-      select.replaceChildren(new Option("Parts catalogue unavailable", ""));
-      $("line-error").textContent = error.message;
-    } finally { select.disabled = false; }
+    }, 250);
   }
 
   function moneyInputToCents(value) {
@@ -964,7 +1010,7 @@
   $("entry-kind").addEventListener("change", () => {
     updateEntryFields();
     const kind = $("entry-kind").value;
-    if (kind === "note") void populateNotePartOptions();
+    resetNoteCatalogPicker();
     $("order-form-title").textContent = ($("order-id").value ? "Edit " : "New ") + (kind === "note" ? "note" : kind === "list" ? "parts checklist" : "customer order");
   });
   $("order-paid").addEventListener("input", updateDraftTotals);
@@ -977,12 +1023,13 @@
   $("notes-search").addEventListener("input", renderBusiness);
   $("orders-search").addEventListener("input", renderBusiness);
   $("orders-stage-filter").addEventListener("change", renderBusiness);
-  $("note-part-select").addEventListener("change", () => {
-    const partNumber = $("note-part-select").value;
-    if (!partNumber) return;
-    const item = (state.noteParts || []).find(row => String(row.sku || row.part_number || "").trim() === partNumber);
-    $("line-part").value = partNumber;
-    if (item?.description) $("line-description").value = item.description;
+  $("note-catalog-trigger").addEventListener("click", () => showNoteCatalogPicker($("note-catalog-menu").hidden));
+  $("note-catalog-search").addEventListener("input", () => searchNoteCatalog($("note-catalog-search").value));
+  $("note-catalog-search").addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); showNoteCatalogPicker(false); $("note-catalog-trigger").focus(); }
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!event.target.closest(".note-catalog-field") && !$("note-catalog-menu").hidden) showNoteCatalogPicker(false);
   });
   $("add-line").addEventListener("click", () => {
     const kind = $("entry-kind").value;
@@ -1007,7 +1054,7 @@
     if (unitPrice === null || unitPrice > 1000000000) { $("line-error").textContent = "Enter a valid unit price up to JMD 10,000,000.00."; $("line-price").focus(); return; }
     state.draftLines.push({id: newHexId(), text: description, part_number: part,
       quantity, done: false, unit_price_cents: unitPrice});
-    $("line-part").value = ""; $("line-description").value = ""; $("line-quantity").value = "1"; $("line-price").value = "0.00"; $("note-part-select").value = "";
+    $("line-part").value = ""; $("line-description").value = ""; $("line-quantity").value = "1"; $("line-price").value = "0.00";
     renderDraftLines(); $("line-part").focus();
   });
 
