@@ -15,7 +15,7 @@
     drafts: new Map(), authEpoch: 0, conversationEpoch: 0, requests: new Set(),
     pollTimer: null, notificationTimer: null, notificationBusy: false, notificationCursor: null, notificationFailures: 0, messageFailures: 0, businessWriteBusy: false, announcedMessages: new Set(),
     usersTimer: null, dataTimer: null, pollBusy: null, sending: false, signingUp: false,
-    business: [], businessCursor: 0, businessLoading: false, selectedNoteId: "", selectedOrderId: "", inventory: [], noteParts: null, inventorySearchSequence: 0, inventorySearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "", automateBusy: false,
+    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], noteParts: null, inventorySearchSequence: 0, inventorySearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "", automateBusy: false,
   };
   let messageAudio = null;
   const themeKey = "jeffery-theme";
@@ -224,7 +224,7 @@
     state.drafts.clear();
     state.pollBusy = null;
     state.notificationBusy = false; state.notificationCursor = null; state.notificationFailures = 0; state.messageFailures = 0; state.businessWriteBusy = false; state.announcedMessages.clear();
-    state.business = []; state.businessCursor = 0; state.businessLoading = false;
+    state.business = []; state.businessCursor = 0; state.businessLoading = false; state.deletedBusinessIds.clear();
     state.selectedNoteId = ""; state.selectedOrderId = "";
     state.sending = false;
     $("password").value = "";
@@ -610,7 +610,7 @@
         const data = await request(`/api/business?after_revision=${cursor}&limit=3`);
         if (!Array.isArray(data.entries)) throw new Error("Cannot read the shared notebook.");
         for (const record of data.entries) {
-          if (record.deleted || !record.entry) recordsChanged = byId.delete(record.id) || recordsChanged;
+          if (record.deleted || !record.entry || state.deletedBusinessIds.has(record.id)) recordsChanged = byId.delete(record.id) || recordsChanged;
           else {
             const previous = byId.get(record.id);
             if (!previous || previous.revision !== record.revision) recordsChanged = true;
@@ -621,6 +621,7 @@
         cursor = data.cursor;
         if (!data.has_more) break;
       }
+      for (const id of state.deletedBusinessIds) recordsChanged = byId.delete(id) || recordsChanged;
       state.businessCursor = Math.max(cursor, state.businessCursor);
       if (recordsChanged || state.business.length === 0) {
         state.business = [...byId.values()];
@@ -1095,11 +1096,22 @@
   });
 
   async function deleteOrder(record) {
-    if (!confirm(`Delete “${record.entry.title}”?`)) return;
+    if (state.businessWriteBusy) return;
+    if (!confirm(`Delete "${record.entry.title}"?`)) return;
+    state.businessWriteBusy = true;
+    const statusHost = record.entry.kind === "note" ? "notes-status" : "orders-status";
     try {
-      await request(`/api/business/${record.id}`, {method: "DELETE", body: {expected_revision: record.revision}});
+      const result = await request(`/api/business/${record.id}`, {method: "DELETE", body: {expected_revision: record.revision}});
+      if (!result?.deleted) throw new Error("Jeffery did not confirm the deletion. Refresh before trying again.");
+      state.deletedBusinessIds.add(record.id);
+      state.business = state.business.filter(item => item.id !== record.id);
+      if (state.selectedNoteId === record.id) state.selectedNoteId = "";
+      if (state.selectedOrderId === record.id) state.selectedOrderId = "";
+      renderBusiness();
+      $(statusHost).textContent = "Deleted from the shared workspace.";
       await loadBusiness();
-    } catch (error) { $(record.entry.kind === "note" ? "notes-status" : "orders-status").textContent = error.message; }
+    } catch (error) { $(statusHost).textContent = error.message; await loadBusiness(); }
+    finally { state.businessWriteBusy = false; }
   }
 
   async function loadInventory() {
