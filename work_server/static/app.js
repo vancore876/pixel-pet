@@ -538,8 +538,8 @@
     return "Creator not recorded";
   }
 
-  function partCreatorLabel(row, record) {
-    return row?.added_by_username ? `Added by ${row.added_by_username}` : creatorLabel(record);
+  function partCreatorLabel(row) {
+    return row?.added_by_username ? `Added by ${row.added_by_username}` : "Part author not recorded";
   }
 
   function recordLabel(entry) {
