@@ -583,6 +583,16 @@
 
   const searchText = value => String(value || "").toLocaleLowerCase("en-US");
 
+  function creatorLabel(record) {
+    if (record?.entry?.created_by_username) return `Added by ${record.entry.created_by_username}`;
+    if (record?.updated_by_username) return `Last saved by ${record.updated_by_username}`;
+    return "Creator not recorded";
+  }
+
+  function partCreatorLabel(row, record) {
+    return row?.added_by_username ? `Added by ${row.added_by_username}` : creatorLabel(record);
+  }
+
   function recordLabel(entry) {
     return [entry.order_ref, entry.customer].filter(Boolean).join(" · ");
   }
@@ -635,7 +645,7 @@
     const notes = records.filter(record => record.entry.kind === "note");
     const orders = records.filter(record => record.entry.kind !== "note");
     const noteRecords = notes.filter(({entry}) => !noteQuery || searchText([entry.title, entry.body, ...(entry.checklist || []).flatMap(row => [row.text, row.part_number])].join(" ")).includes(noteQuery));
-    const orderRecords = orders.filter(({entry}) => !orderQuery || searchText([entry.title, entry.customer, entry.order_ref, entry.body, ...(entry.checklist || []).flatMap(row => [row.text, row.part_number])].join(" ")).includes(orderQuery));
+    const orderRecords = orders.filter(({entry}) => !orderQuery || searchText([entry.title, entry.customer, entry.order_ref, entry.phone, entry.body, ...(entry.checklist || []).flatMap(row => [row.text, row.part_number])].join(" ")).includes(orderQuery));
     $("notes-status").textContent = noteQuery ? noteRecords.length + " matching notes" : notes.length + " notes";
     $("orders-status").textContent = orderQuery ? orderRecords.length + " matching orders" : orders.length + " orders and checklists";
     const openOrders = orders.filter(({entry}) => entry.kind === "order" && !entry.done && !["delivered", "cancelled"].includes(entry.order_status) && entry.order_type !== "quote");
@@ -662,7 +672,7 @@
       const entry = record.entry;
       const card = document.createElement("article"); card.className = "note";
       if (entry.pinned) card.classList.add("pin");
-      const meta = document.createElement("small"); meta.textContent = entry.pinned ? "Pinned note" : "Shared with the team";
+      const meta = document.createElement("small"); meta.className = "entry-attribution"; meta.textContent = `${entry.pinned ? "Pinned note · " : ""}${creatorLabel(record)}`;
       const title = document.createElement("h2"); title.textContent = entry.title || "Untitled note";
       const content = document.createElement("div"); content.className = "note-content-scroll";
       if (entry.body) { const body = document.createElement("p"); body.textContent = entry.body; content.append(body); }
@@ -671,8 +681,10 @@
         for (const row of entry.checklist) {
           const line = document.createElement("div"); line.className = "note-part-row";
           const part = document.createElement("span"); part.textContent = [row.text, row.part_number].filter(Boolean).join(" · ") || "Part";
+          const info = document.createElement("div"); info.className = "note-part-info";
           const quantity = document.createElement("b"); quantity.textContent = `Qty ${row.quantity || 1}`;
-          line.append(part, quantity); lines.append(line);
+          const addedBy = document.createElement("small"); addedBy.className = "part-added-by"; addedBy.textContent = partCreatorLabel(row, record);
+          info.append(quantity, addedBy); line.append(part, info); lines.append(line);
         }
         content.append(lines);
       }
@@ -694,7 +706,7 @@
     for (const [status, labelText] of statuses) {
       if (selectedStage !== "all" && selectedStage !== status) continue;
       const matching = records.filter(({entry}) => (entry.order_status || "new").toLowerCase() === status &&
-        (!$("orders-search").value.trim() || searchText([entry.title, entry.customer, entry.order_ref, entry.body, ...(entry.checklist || []).flatMap(row => [row.text, row.part_number])].join(" ")).includes(searchText($("orders-search").value.trim()))));
+        (!$("orders-search").value.trim() || searchText([entry.title, entry.customer, entry.order_ref, entry.phone, entry.body, ...(entry.checklist || []).flatMap(row => [row.text, row.part_number])].join(" ")).includes(searchText($("orders-search").value.trim()))));
       const column = document.createElement("section"); column.className = "col"; column.dataset.status = status;
       const heading = document.createElement("h2"); heading.textContent = labelText;
       const count = document.createElement("b"); count.className = "column-count"; count.textContent = String(matching.length); heading.append(count); column.append(heading);
@@ -704,7 +716,23 @@
         const type = document.createElement("span"); type.className = "order-type"; type.textContent = entry.kind === "list" ? "Parts checklist" : "Customer order";
         const title = document.createElement("h3"); title.textContent = entry.title || "Untitled order";
         const customer = document.createElement("p"); customer.className = "order-card-meta"; customer.textContent = [entry.customer, entry.order_ref].filter(Boolean).join(" · ") || "No customer reference";
+        const creator = document.createElement("p"); creator.className = "order-card-meta entry-attribution"; creator.textContent = creatorLabel(record);
+        let telephone = null;
+        if (entry.phone) {
+          telephone = document.createElement("a"); telephone.className = "order-card-meta order-phone";
+          telephone.href = `tel:${String(entry.phone).replace(/[^+\d]/g, "")}`; telephone.textContent = `Call ${entry.phone}`;
+        }
         const parts = document.createElement("p"); parts.className = "order-card-meta"; parts.textContent = `${(entry.checklist || []).length} parts · Paid ${formatMoney(Number(entry.payment_received_cents) || 0)}`;
+        let partDetails = null;
+        if ((entry.checklist || []).length) {
+          partDetails = document.createElement("details"); partDetails.className = "order-part-details";
+          const summary = document.createElement("summary"); summary.textContent = "Show parts and who added them"; partDetails.append(summary);
+          for (const row of entry.checklist) {
+            const item = document.createElement("p"); item.className = "order-card-meta";
+            item.textContent = `${[row.part_number, row.text].filter(Boolean).join(" · ") || "Part"} · Qty ${row.quantity || 1} · ${partCreatorLabel(row, record)}`;
+            partDetails.append(item);
+          }
+        }
         const totals = orderTotals(entry); const foot = document.createElement("div"); foot.className = "order-card-foot";
         const due = document.createElement("strong"); due.textContent = totals.credit ? `Credit ${formatMoney(totals.credit)}` : `Due ${formatMoney(totals.balance)}`;
         const statusSelect = document.createElement("select"); statusSelect.setAttribute("aria-label", `Status for ${entry.title || "order"}`);
@@ -714,7 +742,11 @@
         const actions = document.createElement("div"); actions.className = "order-card-actions";
         const edit = document.createElement("button"); edit.type = "button"; edit.className = "note-link"; edit.textContent = "Edit"; edit.addEventListener("click", () => openOrder(record));
         const remove = document.createElement("button"); remove.type = "button"; remove.className = "note-link danger-link"; remove.textContent = "Delete"; remove.addEventListener("click", () => deleteOrder(record));
-        actions.append(edit, remove); card.append(type, title, customer, parts, foot, actions); column.append(card);
+        actions.append(edit, remove); card.append(type, title, customer, creator);
+        if (telephone) card.append(telephone);
+        card.append(parts);
+        if (partDetails) card.append(partDetails);
+        card.append(foot, actions); column.append(card);
       }
       host.append(column);
     }
@@ -859,6 +891,7 @@
     $("order-title").value = entry.title || "";
     $("order-customer").value = entry.customer || "";
     $("order-ref").value = entry.order_ref || "";
+    $("order-phone").value = entry.phone || "";
     $("order-status").value = entry.order_status || "new";
     $("order-paid").value = ((Number(entry.payment_received_cents) || 0) / 100).toFixed(2);
     $("order-body").value = entry.body || "";
@@ -1043,6 +1076,7 @@
     if (paid === null || paid > 100000000000000) { $("order-totals").textContent = "Enter a valid payment amount."; $("order-paid").focus(); return; }
     const entry = {...previous, id, kind, title: $("order-title").value.trim(),
       customer: kind === "order" ? $("order-customer").value.trim() : "", order_ref: kind === "order" ? $("order-ref").value.trim() : "",
+      phone: kind === "order" ? $("order-phone").value.trim() : "",
       order_status: kind === "order" ? statusValue : "new", done: kind === "order" && ["delivered", "cancelled"].includes(statusValue),
       body: $("order-body").value, checklist: state.draftLines, created: previous?.created || now,
       updated: now, written: now, repeat_minutes: 0, next_due: null, priority: previous?.priority || "normal",

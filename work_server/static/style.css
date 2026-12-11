@@ -575,6 +575,14 @@ h1, h2, h3, h4 { font-family: "Bricolage Grotesque", Georgia, sans-serif; }
 .note-part-row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--mute); font-size: 12px; }
 .note-part-row span { overflow-wrap: anywhere; }
 .note-part-row b { flex: 0 0 auto; color: var(--ink); font-size: 11px; }
+.note-part-info { display: grid; flex: 0 0 auto; justify-items: end; gap: 3px; }
+.entry-attribution { color: var(--accent, #20c7bd) !important; font-weight: 700; }
+.part-added-by { color: var(--mute); font-size: 10px; }
+.order-phone { display: inline-block; width: fit-content; color: var(--accent, #20c7bd); text-decoration: none; font-weight: 700; }
+.order-phone:hover { text-decoration: underline; }
+.order-part-details { margin: 4px 0 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
+.order-part-details summary { cursor: pointer; color: var(--accent, #20c7bd); font-size: 11px; font-weight: 700; }
+.order-part-details p { overflow-wrap: anywhere; }
 .chat-page { min-height: calc(100dvh - 70px); }
 .chat-shell { display: grid; grid-template-columns: 230px minmax(0,1fr); height: min(720px,calc(100dvh - 180px)); min-height: 400px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
 .sidebar { min-height: 0; padding: 18px 12px; border-right: 1px solid var(--line); background: color-mix(in srgb,var(--surface) 75%,var(--bg)); }
