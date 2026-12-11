@@ -5,8 +5,6 @@
   const SUPABASE_FUNCTION_URL = window.JEFFERY_SUPABASE_FUNCTION_URL;
   const SUPABASE_REGISTER_URL = window.JEFFERY_SUPABASE_REGISTER_URL;
   const SUPABASE_ANON_KEY = window.JEFFERY_SUPABASE_ANON_KEY;
-  const AUTOMATE_FUNCTION_URL = window.JEFFERY_AUTOMATE_SUPABASE_FUNCTION_URL;
-  const AUTOMATE_ANON_KEY = window.JEFFERY_AUTOMATE_SUPABASE_ANON_KEY;
   if (typeof SUPABASE_FUNCTION_URL !== "string" || typeof SUPABASE_REGISTER_URL !== "string" || typeof SUPABASE_ANON_KEY !== "string") throw new Error("Jeffery cloud configuration is missing.");
   const apiUrl = path => SUPABASE_FUNCTION_URL + path.replace(/^\/api(?=\/|\?|$)/, "");
   const $ = (id) => document.getElementById(id);
@@ -15,7 +13,7 @@
     drafts: new Map(), authEpoch: 0, conversationEpoch: 0, requests: new Set(),
     pollTimer: null, notificationTimer: null, notificationBusy: false, notificationCursor: null, notificationFailures: 0, messageFailures: 0, businessWriteBusy: false, announcedMessages: new Set(),
     usersTimer: null, dataTimer: null, pollBusy: null, sending: false, signingUp: false,
-    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], noteParts: null, inventorySearchSequence: 0, inventorySearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "", automateBusy: false,
+    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], noteParts: null, inventorySearchSequence: 0, inventorySearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "",
   };
   let messageAudio = null;
   const themeKey = "jeffery-theme";
@@ -516,7 +514,7 @@
   });
 
   function showPanel(id) {
-    for (const panel of ["home-panel", "chat-panel", "coworkers-panel", "notes-panel", "orders-panel", "inventory-panel", "receiving-panel", "automate-panel", "backup-panel"]) {
+    for (const panel of ["home-panel", "chat-panel", "coworkers-panel", "notes-panel", "orders-panel", "inventory-panel", "receiving-panel", "backup-panel"]) {
       $(panel).hidden = panel !== id;
     }
     $("home-panel").hidden = id !== "home-panel";
@@ -531,55 +529,6 @@
     if (id === "notes-panel" || id === "orders-panel") loadBusiness();
     if (id === "inventory-panel") loadInventory();
   }
-
-  async function queueAutoMateRead(operation, payload) {
-    if (state.automateBusy) return;
-    state.automateBusy = true;
-    const statusNode = $("automate-status");
-    const resultNode = $("automate-result");
-    const buttons = [...$("automate-panel").querySelectorAll("button[type=submit]")];
-    buttons.forEach(button => { button.disabled = true; });
-    resultNode.hidden = true;
-    resultNode.textContent = "";
-    try {
-      statusNode.textContent = "Sending a secure lookup request to the AutoMate bridge…";
-      const created = await request("/jobs", {method: "POST", body: {operation, payload}, endpoint: AUTOMATE_FUNCTION_URL, apiKey: AUTOMATE_ANON_KEY});
-      const jobId = created?.job?.id;
-      if (typeof jobId !== "string") throw new Error("The bridge did not accept this lookup.");
-      const deadline = Date.now() + 120000;
-      while (Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        const response = await request(`/jobs/${encodeURIComponent(jobId)}`, {endpoint: AUTOMATE_FUNCTION_URL, apiKey: AUTOMATE_ANON_KEY});
-        const job = response?.job;
-        if (!job) throw new Error("The lookup request could not be found.");
-        if (job.status === "completed") {
-          resultNode.textContent = JSON.stringify(job.result ?? [], null, 2);
-          resultNode.hidden = false;
-          statusNode.textContent = "AutoMate lookup completed.";
-          return;
-        }
-        if (job.status === "failed" || job.status === "expired") throw new Error(`AutoMate could not complete this lookup (${job.error_code || job.status}).`);
-        statusNode.textContent = job.status === "claimed" ? "The local bridge is reading AutoMate…" : "Lookup queued. Waiting for the local bridge…";
-      }
-      statusNode.textContent = "Lookup is still queued. Start or check the local bridge, then submit the lookup again.";
-    } catch (error) {
-      statusNode.textContent = error.message || "Could not connect to the AutoMate bridge.";
-    } finally {
-      state.automateBusy = false;
-      buttons.forEach(button => { button.disabled = false; });
-    }
-  }
-
-  $("automate-part-form").addEventListener("submit", event => {
-    event.preventDefault();
-    const part = $("automate-part-number").value.trim();
-    if (part) queueAutoMateRead("get_inventory_item", {part_number: part});
-  });
-  $("automate-order-form").addEventListener("submit", event => {
-    event.preventDefault();
-    const number = Number($("automate-order-number").value);
-    if (Number.isSafeInteger(number) && number > 0) queueAutoMateRead("get_order", {transaction_number: number});
-  });
 
   const searchText = value => String(value || "").toLocaleLowerCase("en-US");
 

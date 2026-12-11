@@ -709,17 +709,17 @@ body { min-height: 100dvh; background: var(--bg); color: var(--ink); }
 .editor-header h2 { color: var(--ink); }
 .status-pill, .step-badge { background: color-mix(in srgb,var(--teal) 13%,var(--surface)); color: var(--teal); }
 :root[data-theme="dark"] .app-view::before {
-  background-image: linear-gradient(125deg, #07131eeb, #0a171ee6), url("/famous-twins-background.png");
+  background-image: linear-gradient(125deg, #07131eeb, #0a171ee6), none;
   filter: saturate(.6);
 }
 :root[data-theme="dark"] .auth-shell::before {
-  background-image: linear-gradient(125deg, #07131eeb, #0a171ee6), url("/famous-twins-background.png");
+  background-image: linear-gradient(125deg, #07131eeb, #0a171ee6), none;
   filter: saturate(.6);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .app-view::before,
   :root:not([data-theme="light"]) .auth-shell::before {
-    background-image: linear-gradient(125deg, #07131eeb, #0a171ee6), url("/famous-twins-background.png");
+    background-image: linear-gradient(125deg, #07131eeb, #0a171ee6), none;
     filter: saturate(.6);
   }
 }
@@ -843,7 +843,7 @@ body { min-height: 100dvh; background: var(--bg); color: var(--ink); }
 }
 :root[data-theme="dark"] .app-view::before,
 :root[data-theme="dark"] .auth-shell::before {
-  background-image: linear-gradient(125deg,#07131eeb,#0a171ee6),url("/famous-twins-background.png");
+  background-image: linear-gradient(125deg,#07131eeb,#0a171ee6),none;
   filter: saturate(.6);
 }
 @media (prefers-color-scheme: dark) {
@@ -855,7 +855,7 @@ body { min-height: 100dvh; background: var(--bg); color: var(--ink); }
   }
   :root:not([data-theme="light"]) .app-view::before,
   :root:not([data-theme="light"]) .auth-shell::before {
-    background-image: linear-gradient(125deg,#07131eeb,#0a171ee6),url("/famous-twins-background.png");
+    background-image: linear-gradient(125deg,#07131eeb,#0a171ee6),none;
     filter: saturate(.6);
   }
 }
@@ -905,12 +905,12 @@ body { min-height: 100dvh; background: var(--bg); color: var(--ink); }
 @media (max-width: 700px) { .conversation-actions { gap: 6px; } .conversation-actions .secondary { padding: 9px 11px; font-size: 11px; } .message-alerts { right: 12px; bottom: 12px; } }
 
 /* Branded login and workspace backdrop. */
-body { background: #f6f4ed url("/famous-twins-background.png") center / cover fixed no-repeat; }
-.auth-shell { background: linear-gradient(100deg, #f9f7f098, #fffdf47a), url("/famous-twins-background.png") center / cover fixed no-repeat; }
+body { background: #f6f4ed none center / cover fixed no-repeat; }
+.auth-shell { background: linear-gradient(100deg, #f9f7f098, #fffdf47a), none center / cover fixed no-repeat; }
 .welcome { background: linear-gradient(135deg, #173b32d9, #12382fc7); }
 .auth-panel { background: #fbfaf2a6; }
 .auth-card { background: #fffffff2; backdrop-filter: blur(14px); }
-.app-view { background: linear-gradient(120deg, #f6f7f199, #edf3ee99), url("/famous-twins-background.png") center / cover fixed; }
+.app-view { background: linear-gradient(120deg, #f6f7f199, #edf3ee99), none center / cover fixed; }
 .workspace-nav { background: #ffffffed; backdrop-filter: blur(12px); }
 
 /* Jeffery's dedicated sci-fi style startup sequence, separate from the site backdrop. */
@@ -960,8 +960,8 @@ body { background: #f6f4ed url("/famous-twins-background.png") center / cover fi
 
 /* Slow showroom movement plus tactile button feedback. */
 .auth-shell, .app-view { position: relative; isolation: isolate; background: transparent; }
-.auth-shell::before, .app-view::before { position: absolute; z-index: -1; inset: -2%; content: ""; background-image: linear-gradient(110deg, #f9f7f098, #fffdf47a), url("/famous-twins-background.png"); background-position: center; background-size: cover; background-repeat: no-repeat; transform: scale(1.035); animation: famous-twins-drift 34s ease-in-out infinite alternate; will-change: transform; }
-.app-view::before { background-image: linear-gradient(120deg, #f6f7f188, #edf3ee88), url("/famous-twins-background.png"); }
+.auth-shell::before, .app-view::before { position: absolute; z-index: -1; inset: -2%; content: ""; background-image: linear-gradient(110deg, #f9f7f098, #fffdf47a), none; background-position: center; background-size: cover; background-repeat: no-repeat; transform: scale(1.035); animation: famous-twins-drift 34s ease-in-out infinite alternate; will-change: transform; }
+.app-view::before { background-image: linear-gradient(120deg, #f6f7f188, #edf3ee88), none; }
 .primary { position: relative; overflow: hidden; box-shadow: 0 4px 12px #176b5924; }
 .primary::after { position: absolute; inset: -20% auto -20% -65%; width: 38%; content: ""; transform: skewX(-20deg); background: linear-gradient(90deg, transparent, #ffffff60, transparent); transition: left .55s ease; pointer-events: none; }
 .primary:hover::after { left: 135%; }
@@ -1209,7 +1209,7 @@ input::placeholder, textarea::placeholder { color: #71838d; }
 /* Dark sign-in text stays readable above the branded background. */
 :root[data-theme="dark"] .auth-shell,
 :root[data-theme="dark"] .auth-shell::before {
-  background-image: linear-gradient(110deg, #07131be8, #0a1b24d9), url("/famous-twins-background.png");
+  background-image: linear-gradient(110deg, #07131be8, #0a1b24d9), none;
 }
 :root[data-theme="dark"] .auth-panel { background: transparent; }
 :root[data-theme="dark"] .auth-card {
@@ -1233,7 +1233,7 @@ input::placeholder, textarea::placeholder { color: #71838d; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .auth-shell,
   :root:not([data-theme="light"]) .auth-shell::before {
-    background-image: linear-gradient(110deg, #07131be8, #0a1b24d9), url("/famous-twins-background.png");
+    background-image: linear-gradient(110deg, #07131be8, #0a1b24d9), none;
   }
   :root:not([data-theme="light"]) .auth-panel { background: transparent; }
   :root:not([data-theme="light"]) .auth-card {
@@ -1264,7 +1264,32 @@ input::placeholder, textarea::placeholder { color: #71838d; }
   #editor-dialog.note-editor #add-line { grid-column: 1 / -1; }
 }
 
-#automate-panel .form-grid form { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
-#automate-panel .form-grid form label { margin-top: 0; }
-#automate-panel .form-grid form button { margin-top: 10px; }
-.automate-result { max-height: min(55dvh, 620px); overflow: auto; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: 12px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Replace the product photo with a subtle, animated Jeffery color field. */
+.auth-shell, .app-view { background: #07111d; }
+.auth-shell::before, .app-view::before {
+  background-image: radial-gradient(ellipse at 18% 22%,#0e718455 0,transparent 34%),
+    radial-gradient(ellipse at 82% 30%,#633a9650 0,transparent 36%),
+    radial-gradient(ellipse at 62% 88%,#b3583152 0,transparent 32%),
+    linear-gradient(135deg,#07111d,#0b192a 48%,#101c31);
+  background-size: 160% 160%; background-position: 0% 0%; filter: none; opacity: 1;
+  transform: none; animation: jeffery-ambient 32s ease-in-out infinite alternate;
+}
+:root[data-theme="dark"] .auth-shell::before,
+:root[data-theme="dark"] .app-view::before,
+:root:not([data-theme="light"]) .auth-shell::before,
+:root:not([data-theme="light"]) .app-view::before {
+  background-image: radial-gradient(ellipse at 18% 22%,#0e718455 0,transparent 34%),
+    radial-gradient(ellipse at 82% 30%,#633a9650 0,transparent 36%),
+    radial-gradient(ellipse at 62% 88%,#b3583152 0,transparent 32%),
+    linear-gradient(135deg,#07111d,#0b192a 48%,#101c31);
+  filter: none; opacity: 1; transform: none; animation: jeffery-ambient 32s ease-in-out infinite alternate;
+}
+@keyframes jeffery-ambient {
+  0% { background-position: 0% 0%; transform: translate3d(-.5%,0,0) scale(1.02); }
+  50% { background-position: 70% 45%; }
+  100% { background-position: 100% 80%; transform: translate3d(.5%,-.4%,0) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-shell::before, .app-view::before { animation: none; transform: none; background-position: 50% 50%; }
+}
