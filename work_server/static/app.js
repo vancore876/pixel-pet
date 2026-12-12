@@ -529,7 +529,9 @@
     if (id === "notes-panel" || id === "orders-panel") loadBusiness();
     if (id === "inventory-panel") loadInventory();
     if (id === "ai-panel") request("/api/ai/status").then(result => {
-      if (!result.configured) $("ai-status").textContent = "Jeffery AI is not active yet. Add a rotated JEFFERY_OLLAMA_API_KEY in Supabase Edge Function secrets to enable it.";
+      $("ai-status").textContent = result.configured
+        ? "Ollama is configured. Ask Jeffery to search the parts catalog and current web sources."
+        : "Jeffery AI is not active yet. Add a rotated JEFFERY_OLLAMA_API_KEY in Supabase Edge Function secrets to enable it.";
     }).catch(error => { $("ai-status").textContent = error.message; });
   }
 
