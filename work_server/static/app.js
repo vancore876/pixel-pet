@@ -13,7 +13,7 @@
     drafts: new Map(), authEpoch: 0, conversationEpoch: 0, requests: new Set(),
     pollTimer: null, notificationTimer: null, notificationBusy: false, notificationCursor: null, notificationFailures: 0, messageFailures: 0, businessWriteBusy: false, announcedMessages: new Set(),
     usersTimer: null, dataTimer: null, pollBusy: null, sending: false, signingUp: false,
-    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], inventorySearchSequence: 0, inventorySearchTimer: null, noteCatalogSearchSequence: 0, noteCatalogSearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "",
+    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], inventorySearchSequence: 0, inventorySearchTimer: null, noteCatalogSearchSequence: 0, noteCatalogSearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "", aiBusy: false,
   };
   let messageAudio = null;
   const themeKey = "jeffery-theme";
@@ -140,10 +140,10 @@
     $("connection-status").classList.toggle("error-status", error);
   }
 
-  async function request(path, { method = "GET", body, token = state.token, endpoint = SUPABASE_FUNCTION_URL, apiKey = SUPABASE_ANON_KEY } = {}) {
+  async function request(path, { method = "GET", body, token = state.token, endpoint = SUPABASE_FUNCTION_URL, apiKey = SUPABASE_ANON_KEY, timeoutMs = 10000 } = {}) {
     const controller = new AbortController();
     state.requests.add(controller);
-    const timer = setTimeout(() => controller.abort(), 10000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const headers = { Accept: "application/json" };
       if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -514,7 +514,7 @@
   });
 
   function showPanel(id) {
-    for (const panel of ["home-panel", "chat-panel", "coworkers-panel", "notes-panel", "orders-panel", "inventory-panel", "receiving-panel", "backup-panel"]) {
+    for (const panel of ["home-panel", "chat-panel", "coworkers-panel", "notes-panel", "orders-panel", "inventory-panel", "receiving-panel", "backup-panel", "ai-panel"]) {
       $(panel).hidden = panel !== id;
     }
     $("home-panel").hidden = id !== "home-panel";
@@ -528,6 +528,9 @@
     else clearTimeout(state.pollTimer);
     if (id === "notes-panel" || id === "orders-panel") loadBusiness();
     if (id === "inventory-panel") loadInventory();
+    if (id === "ai-panel") request("/api/ai/status").then(result => {
+      if (!result.configured) $("ai-status").textContent = "Jeffery AI is not active yet. Add a rotated JEFFERY_OLLAMA_API_KEY in Supabase Edge Function secrets to enable it.";
+    }).catch(error => { $("ai-status").textContent = error.message; });
   }
 
   const searchText = value => String(value || "").toLocaleLowerCase("en-US");
@@ -1135,6 +1138,56 @@
         : `Showing all ${catalog.items.length.toLocaleString()} matching parts.`;
     } catch (error) { if (sequence === state.inventorySearchSequence) $("inventory-status").textContent = error.message; }
   }
+
+  function renderAiResearch(result) {
+    $("ai-answer").textContent = result.answer || "Jeffery could not find a supported answer.";
+    const matches = $("ai-catalog-results"); matches.replaceChildren();
+    const matchHeading = document.createElement("h3"); matchHeading.textContent = "Parts catalog cross-reference"; matches.append(matchHeading);
+    if (!result.catalog_matches?.length) {
+      const empty = document.createElement("p"); empty.className = "muted";
+      empty.textContent = !result.catalog_available ? "Jeffery could not access the imported catalog for this search." : !result.catalog_searched ? "Add a part number, vehicle model, or part type so Jeffery can search the catalog." : "No relevant row was returned from the imported catalog. This does not prove that no matching part exists.";
+      matches.append(empty);
+    } else {
+      const list = document.createElement("div"); list.className = "ai-match-list";
+      for (const item of result.catalog_matches) {
+        const card = document.createElement("article"); card.className = "ai-match";
+        const number = document.createElement("strong"); number.textContent = item.part_number || "Catalog row";
+        const description = document.createElement("p"); description.textContent = item.description || "No description recorded.";
+        const details = document.createElement("small");
+        details.textContent = [item.alternate_part_number && `Alternate: ${item.alternate_part_number}`, item.substitute_part_number && `Substitute: ${item.substitute_part_number}`, item.store_location && `Store: ${item.store_location}`, item.warehouse_location && `Warehouse: ${item.warehouse_location}`].filter(Boolean).join(" · ") || "Found in Jeffery's imported parts catalog.";
+        const caution = document.createElement("span"); caution.className = "ai-candidate-label"; caution.textContent = "Catalog candidate · verify vehicle fitment";
+        card.append(number, description, details, caution); list.append(card);
+      }
+      matches.append(list);
+    }
+    const sources = $("ai-sources"); sources.replaceChildren();
+    if (result.sources?.length) {
+      const heading = document.createElement("h3"); heading.textContent = "Web sources"; sources.append(heading);
+      const list = document.createElement("ol");
+      for (const source of result.sources) {
+        let parsed; try { parsed = new URL(source.url); } catch { continue; }
+        if (!['http:', 'https:'].includes(parsed.protocol)) continue;
+        const item = document.createElement("li"); const link = document.createElement("a");
+        link.href = parsed.href; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = source.title || parsed.hostname;
+        const snippet = document.createElement("p"); snippet.textContent = source.content || ""; item.append(link, snippet); list.append(item);
+      }
+      sources.append(list);
+    }
+    $("ai-answer-card").hidden = false;
+  }
+
+  $("ai-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (state.aiBusy) return;
+    const question = $("ai-question").value.trim();
+    if (question.length < 4) { $("ai-status").textContent = "Add the part number or vehicle and part details to research."; return; }
+    state.aiBusy = true; $("ai-submit").disabled = true; $("ai-status").textContent = "Searching Jeffery's catalog and current web sources…";
+    try {
+      const result = await request("/api/ai/parts", {method: "POST", body: {question}, timeoutMs: 65000});
+      renderAiResearch(result); $("ai-status").textContent = "Research complete. Confirm fitment with the vehicle VIN before ordering.";
+    } catch (error) { $("ai-status").textContent = error.message; }
+    finally { state.aiBusy = false; $("ai-submit").disabled = false; }
+  });
 
   function renderInventory() {
     const rows = state.inventory;
