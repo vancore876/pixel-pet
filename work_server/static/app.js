@@ -1143,11 +1143,12 @@
   }
 
   function renderAiResearch(result) {
+    if (!result.part_related) { $("ai-answer-card").hidden = true; return; }
     const matches = $("ai-catalog-results"); matches.replaceChildren();
     const matchHeading = document.createElement("h3"); matchHeading.textContent = "Parts catalog cross-reference"; matches.append(matchHeading);
     if (!result.catalog_matches?.length) {
       const empty = document.createElement("p"); empty.className = "muted";
-      empty.textContent = !result.catalog_available ? "Jeffery could not access the imported catalog for this search." : !result.catalog_searched ? "Add a part number, vehicle model, or part type so Jeffery can search the catalog." : "No relevant row was returned from the imported catalog. This does not prove that no matching part exists.";
+      empty.textContent = !result.catalog_available ? "Jeffery could not access the imported catalog for this search." : !result.catalog_searched ? "No catalog search was needed for this message." : "No relevant row was returned from the imported catalog. This does not prove that no matching part exists.";
       matches.append(empty);
     } else {
       const list = document.createElement("div"); list.className = "ai-match-list";
