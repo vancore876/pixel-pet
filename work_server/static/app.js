@@ -13,7 +13,7 @@
     drafts: new Map(), authEpoch: 0, conversationEpoch: 0, requests: new Set(),
     pollTimer: null, notificationTimer: null, notificationBusy: false, notificationCursor: null, notificationFailures: 0, messageFailures: 0, businessWriteBusy: false, announcedMessages: new Set(),
     usersTimer: null, dataTimer: null, pollBusy: null, sending: false, signingUp: false,
-    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], inventorySearchSequence: 0, inventorySearchTimer: null, noteCatalogSearchSequence: 0, noteCatalogSearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "", aiBusy: false,
+    business: [], businessCursor: 0, businessLoading: false, deletedBusinessIds: new Set(), selectedNoteId: "", selectedOrderId: "", inventory: [], inventorySearchSequence: 0, inventorySearchTimer: null, noteCatalogSearchSequence: 0, noteCatalogSearchTimer: null, draftLines: [], receivingMatches: [], receivingPreviewId: "", aiBusy: false, aiConversation: [],
   };
   let messageAudio = null;
   const themeKey = "jeffery-theme";
@@ -224,6 +224,7 @@
     state.notificationBusy = false; state.notificationCursor = null; state.notificationFailures = 0; state.messageFailures = 0; state.businessWriteBusy = false; state.announcedMessages.clear();
     state.business = []; state.businessCursor = 0; state.businessLoading = false; state.deletedBusinessIds.clear();
     state.selectedNoteId = ""; state.selectedOrderId = "";
+    state.aiConversation = []; $("ai-answer-card").hidden = true; renderAiConversation();
     state.sending = false;
     $("password").value = "";
     $("confirm-password").value = "";
@@ -1142,7 +1143,6 @@
   }
 
   function renderAiResearch(result) {
-    $("ai-answer").textContent = result.answer || "Jeffery could not find a supported answer.";
     const matches = $("ai-catalog-results"); matches.replaceChildren();
     const matchHeading = document.createElement("h3"); matchHeading.textContent = "Parts catalog cross-reference"; matches.append(matchHeading);
     if (!result.catalog_matches?.length) {
@@ -1182,14 +1182,38 @@
     event.preventDefault();
     if (state.aiBusy) return;
     const question = $("ai-question").value.trim();
-    if (question.length < 4) { $("ai-status").textContent = "Add the part number or vehicle and part details to research."; return; }
-    state.aiBusy = true; $("ai-submit").disabled = true; $("ai-status").textContent = "Searching Jeffery's catalog and current web sources…";
+    if (question.length < 2) { $("ai-status").textContent = "Type a message for Jeffery."; return; }
+    const history = state.aiConversation.slice(-10).map(turn => ({role: turn.role, content: turn.content}));
+    state.aiConversation.push({role: "user", content: question}); renderAiConversation(); $("ai-question").value = "";
+    state.aiBusy = true; $("ai-submit").disabled = true; $("ai-status").textContent = "Jeffery is thinking…";
     try {
-      const result = await request("/api/ai/parts", {method: "POST", body: {question}, timeoutMs: 65000});
-      renderAiResearch(result); $("ai-status").textContent = "Research complete. Confirm fitment with the vehicle VIN before ordering.";
-    } catch (error) { $("ai-status").textContent = error.message; }
+      const result = await request("/api/ai/parts", {method: "POST", body: {question, history}, timeoutMs: 65000});
+      state.aiConversation.push({role: "assistant", content: result.answer || "I couldn't produce a supported answer. Try rephrasing that."});
+      renderAiConversation(); renderAiResearch(result);
+      $("ai-status").textContent = result.catalog_searched ? "Reply ready. Confirm part fitment by VIN before ordering." : "Reply ready.";
+    } catch (error) { state.aiConversation.push({role: "assistant", content: error.message}); renderAiConversation(); $("ai-status").textContent = "Jeffery could not reply. See the message above and check the AI setup."; }
     finally { state.aiBusy = false; $("ai-submit").disabled = false; }
   });
+
+  function renderAiConversation() {
+    const transcript = $("ai-conversation"); transcript.replaceChildren();
+    if (!state.aiConversation.length) {
+      const welcome = document.createElement("p"); welcome.className = "ai-chat-welcome";
+      welcome.textContent = "Hi, I’m Jeffery. Ask me about parts, or just chat. I’ll use your catalog when a question needs it.";
+      transcript.append(welcome); return;
+    }
+    for (const turn of state.aiConversation) {
+      const bubble = document.createElement("article"); bubble.className = `ai-chat-message ${turn.role === "user" ? "from-user" : "from-jeffery"}`;
+      const label = document.createElement("strong"); label.textContent = turn.role === "user" ? (state.user?.username || "You") : "Jeffery";
+      const text = document.createElement("p"); text.textContent = turn.content;
+      bubble.append(label, text); transcript.append(bubble);
+    }
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+  $("ai-clear-chat").addEventListener("click", () => {
+    state.aiConversation = []; $("ai-answer-card").hidden = true; $("ai-status").textContent = "Chat cleared."; renderAiConversation();
+  });
+  renderAiConversation();
 
   function renderInventory() {
     const rows = state.inventory;

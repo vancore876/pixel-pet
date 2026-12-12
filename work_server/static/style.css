@@ -1273,7 +1273,14 @@ input::placeholder, textarea::placeholder { color: #71838d; }
 .ai-card, .ai-answer-card { margin: 10px 0 16px; }
 .ai-card form { display: grid; gap: 14px; }
 .ai-card textarea { width: 100%; margin-top: 6px; resize: vertical; background: var(--bg); color: var(--ink); }
+.ai-conversation { display: flex; flex-direction: column; gap: 12px; max-height: min(52vh, 560px); min-height: 170px; overflow-y: auto; padding: 14px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 82%, var(--surface)); }
+.ai-chat-welcome { margin: auto; color: var(--mute); text-align: center; }
+.ai-chat-message { width: fit-content; max-width: min(86%, 760px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); }
+.ai-chat-message.from-user { align-self: flex-end; border-color: color-mix(in srgb, var(--teal) 34%, var(--line)); background: color-mix(in srgb, var(--teal) 15%, var(--surface)); }
+.ai-chat-message strong { display: block; margin-bottom: 4px; color: var(--teal); font-size: 11px; }
+.ai-chat-message p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-form-footer { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.ai-actions { display: flex; gap: 8px; }
 .ai-form-footer span, .ai-match small, .ai-sources p { color: var(--mute); font-size: 12px; }
 .ai-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-catalog-results, .ai-sources { margin-top: 20px; }
@@ -1286,7 +1293,7 @@ input::placeholder, textarea::placeholder { color: #71838d; }
 .ai-sources li { margin: 10px 0; }
 .ai-sources a { color: var(--teal); font-weight: 700; }
 .ai-sources p { margin: 3px 0; }
-@media (max-width: 600px) { .ai-form-footer { align-items: stretch; flex-direction: column; } .ai-form-footer button { width: 100%; } }
+@media (max-width: 600px) { .ai-form-footer { align-items: stretch; flex-direction: column; } .ai-actions { display: grid; grid-template-columns: 1fr 1fr; } .ai-form-footer button { width: 100%; } .ai-chat-message { max-width: 96%; } }
 #editor-dialog.note-editor #line-part { min-width: 0; }
 @media (max-width: 700px) {
   #editor-dialog.note-editor .part-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
