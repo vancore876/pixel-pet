@@ -9,11 +9,11 @@ The API key was pasted into a chat. Revoke that key in your Ollama account and c
 In the Supabase Dashboard for project `tsidowtkxvozeczwhadz`:
 
 1. Open **Edge Functions → Secrets**.
-2. Add `JEFFERY_OLLAMA_API_KEY` with the replacement key as its value.
+2. Add `JEFFERY_OLLAMA_API_KEY` with the replacement key as its value. The deployed function also accepts the existing secret named `JEFFERY` as a compatibility fallback.
 3. Optionally add `OLLAMA_MODEL` to select another model available to your Ollama account. If omitted, Jeffery uses `gpt-oss:120b`.
 4. Save the secrets. Supabase makes new Edge Function secrets available to deployed functions immediately; no redeploy is needed.
 
-Never add the key to website JavaScript, Git, or a Netlify environment variable. It belongs in Supabase Edge Function secrets because the Jeffery API function performs the Ollama calls server-side. Jeffery uses the dedicated `JEFFERY_OLLAMA_API_KEY` name so it will not silently pick up the key pasted into chat if an `OLLAMA_API_KEY` secret already exists.
+Never add the key to website JavaScript, Git, or a Netlify environment variable. It belongs in Supabase Edge Function secrets because the Jeffery API function performs the Ollama calls server-side. Jeffery prefers the dedicated `JEFFERY_OLLAMA_API_KEY` name. It also accepts `JEFFERY` for a team that already saved the key under that name; use that name only if its value is the Ollama key.
 
 ## Accuracy notes
 

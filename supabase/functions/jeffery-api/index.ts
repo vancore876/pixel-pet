@@ -65,6 +65,9 @@ function pageArgs(url: URL) {
 
 const aiRequestTimes = new Map<string, number[]>();
 const aiStopWords = new Set(["about", "already", "also", "and", "are", "can", "catalog", "correct", "cross", "does", "engine", "find", "fit", "fits", "for", "from", "help", "how", "in", "is", "it", "jeffery", "look", "make", "match", "me", "model", "need", "number", "of", "on", "or", "part", "parts", "please", "reference", "reliable", "search", "show", "source", "sources", "the", "this", "to", "vehicle", "what", "which", "with", "year"]);
+function ollamaApiKey() {
+  return Deno.env.get("JEFFERY_OLLAMA_API_KEY") || Deno.env.get("JEFFERY") || "";
+}
 
 function allowAiRequest(accountId: string) {
   const now = Date.now();
@@ -81,7 +84,7 @@ function catalogText(row: any, names: string[]) {
 }
 
 async function researchPart(question: string, accountId: string) {
-  const apiKey = Deno.env.get("JEFFERY_OLLAMA_API_KEY") ?? "";
+  const apiKey = ollamaApiKey();
   if (!apiKey) return fail("Jeffery AI is not configured. Add JEFFERY_OLLAMA_API_KEY to the Supabase Edge Function secrets.", 503);
   if (!allowAiRequest(accountId)) return fail("Jeffery AI reached the per-user research limit. Wait a few minutes and try again.", 429);
 
@@ -291,7 +294,7 @@ async function handle(request: Request): Promise<Response> {
     return new Response(null, { status: 204, headers: cors });
   }
   if (path === "/me" && method === "GET") return reply({ id: account.id, username: account.username, role: account.role });
-  if (path === "/ai/status" && method === "GET") return reply({ configured: Boolean(Deno.env.get("JEFFERY_OLLAMA_API_KEY")) });
+  if (path === "/ai/status" && method === "GET") return reply({ configured: Boolean(ollamaApiKey()) });
   if (path === "/ai/parts" && method === "POST") {
     const question = typeof body?.question === "string" ? body.question.trim() : "";
     if (question.length < 4 || question.length > 1200 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(question)) {
